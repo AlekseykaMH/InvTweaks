@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "dev.alekseykamh.invtweaks.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AbstractContainerScreenAccessor",
+		"MultiPlayerGameModeMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

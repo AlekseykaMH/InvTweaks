@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "invtweaks",
+	"version": "${version}",
+	"name": "InvTweaks",
+	"description": "Client-side inventory helpers: hand refill, tool and armor break warnings, autocraft, random hotbar blocks.",
+	"authors": ["AlekseykaMH"],
+	
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.alekseykamh.invtweaks.InvTweaksClient"]
+	},
+	"mixins": [
+		{ "config": "invtweaks.client.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.20.0",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
