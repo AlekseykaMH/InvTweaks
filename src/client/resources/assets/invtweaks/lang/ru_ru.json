@@ -16,6 +16,8 @@
 	"invtweaks.craft.title": "Автокрафт",
 	"invtweaks.craft.all": "Всё",
 	"invtweaks.craft.empty": "Положи рецепт в сетку и нажми ★",
+	"invtweaks.craft.hide": "Скрыть панель (останется скрытой и после перезапуска)",
+	"invtweaks.craft.show": "Показать автокрафт",
 	"invtweaks.craft.add_favorite": "Добавить предмет из слота результата в избранное",
 	"invtweaks.craft.add_favorite.empty": "Сначала положи рецепт в сетку, потом нажми ★",
 	"invtweaks.craft.add_favorite.done": "Добавлено в автокрафт: %s",

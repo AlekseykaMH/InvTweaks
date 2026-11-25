@@ -16,6 +16,8 @@
 	"invtweaks.craft.title": "Autocraft",
 	"invtweaks.craft.all": "All",
 	"invtweaks.craft.empty": "Put a recipe in the grid, press ★",
+	"invtweaks.craft.hide": "Hide the panel (stays hidden after restart)",
+	"invtweaks.craft.show": "Show autocraft",
 	"invtweaks.craft.add_favorite": "Add the item in the result slot to favorites",
 	"invtweaks.craft.add_favorite.empty": "Put a recipe in the grid first, then press ★",
 	"invtweaks.craft.add_favorite.done": "Added to autocraft: %s",

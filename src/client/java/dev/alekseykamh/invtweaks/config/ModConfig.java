@@ -39,6 +39,8 @@ public class ModConfig {
 
 	// --- Autocraft ---
 	public boolean autoCraftPanel = true;
+	/** Panel collapsed to a small tab by the player. Kept across restarts. */
+	public boolean autoCraftPanelHidden = false;
 	public boolean autoCraftChain = true;
 	public boolean autoCompress = false;
 	/** Ticks to wait between autocraft steps (1 tick = 50 ms). */

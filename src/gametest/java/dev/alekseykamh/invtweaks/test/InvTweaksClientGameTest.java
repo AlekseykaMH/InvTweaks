@@ -30,6 +30,15 @@ public class InvTweaksClientGameTest implements FabricClientGameTest {
 			"minecraft:stick", "minecraft:torch", "minecraft:chest", "minecraft:crafting_table"));
 		ModConfig.get().randomBlocks = false;
 		ModConfig.get().autoCompress = false;
+		ModConfig.get().autoCraftPanelHidden = false;
+
+		// Screenshots in Russian, like the player sees them.
+		ctx.runOnClient(mc -> {
+			mc.options.languageCode = "ru_ru";
+			mc.getLanguageManager().setSelected("ru_ru");
+			mc.reloadResourcePacks();
+		});
+		ctx.waitTicks(40);
 
 		try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 			sp.getConnection().waitForChunksRender();
@@ -149,6 +158,19 @@ public class InvTweaksClientGameTest implements FabricClientGameTest {
 		throw new AssertionError("[invtweaks-test] FAILED: autocraft panel not found on " + mc.gui.screen());
 	}
 
+	/** Clicks inside the panel; negative x offsets count from its right edge. */
+	private static void clickPanel(ClientGameTestContext ctx, int dx, int dy, boolean fromRight) {
+		double[] pos = ctx.computeOnClient(mc -> {
+			AutoCraftPanel p = panel(mc);
+			double scale = mc.getWindow().getGuiScale();
+			int x = fromRight ? p.getX() + p.getWidth() + dx : p.getX() + dx;
+			return new double[] {x * scale, (p.getY() + dy) * scale};
+		});
+		ctx.getInput().setCursorPos(pos[0], pos[1]);
+		ctx.waitTick();
+		ctx.getInput().pressMouse(0);
+	}
+
 	private static void testAutoCraftInventory(ClientGameTestContext ctx, TestSingleplayerContext sp) {
 		sp.getServer().runCommand("clear @a");
 		sp.getServer().runCommand("give @a minecraft:oak_log 10");
@@ -165,7 +187,7 @@ public class InvTweaksClientGameTest implements FabricClientGameTest {
 		double[] pos = ctx.computeOnClient(mc -> {
 			AutoCraftPanel p = panel(mc);
 			double scale = mc.getWindow().getGuiScale();
-			return new double[] {(p.getX() + 46 + 6) * scale, (p.getY() + 16 + 10) * scale};
+			return new double[] {(p.getX() + 52 + 7) * scale, (p.getY() + 18 + 10) * scale};
 		});
 		ctx.getInput().setCursorPos(pos[0], pos[1]);
 		ctx.waitTick();
@@ -182,6 +204,18 @@ public class InvTweaksClientGameTest implements FabricClientGameTest {
 		check(torches == 20, "autocraft: 'All' torches with intermediate crafts gave " + torches + " (want 20)");
 		check(count(ctx, Items.COAL) == 0, "autocraft: all coal used");
 		ctx.takeScreenshot("invtweaks-4b-autocraft-done");
+
+		// Hide button collapses the panel to a tab and the choice is written to the config file.
+		clickPanel(ctx, -17 + 6, 4 + 6, true);
+		ctx.waitTicks(3);
+		check(ModConfig.get().autoCraftPanelHidden, "panel: hide button collapses the panel");
+		ModConfig.get().autoCraftPanelHidden = false;
+		ModConfig.load();
+		check(ModConfig.get().autoCraftPanelHidden, "panel: hidden state is saved to disk and survives a reload");
+		ctx.takeScreenshot("invtweaks-4c-panel-hidden");
+		clickPanel(ctx, 12, 12, false);
+		ctx.waitTicks(3);
+		check(!ModConfig.get().autoCraftPanelHidden, "panel: clicking the tab shows the panel again");
 		ctx.setScreen(() -> null);
 	}
 
