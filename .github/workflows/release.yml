@@ -1,9 +1,15 @@
 name: Release
 
+# Publishes a release for the version in gradle.properties (mod_version)
+# the first time that version reaches the main branch. To release a new
+# version: bump mod_version, update .github/release-notes.md, push.
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+      - master
+      - claude/minecraft-auto-block-swap-mod-ntu4n8
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,28 +20,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Read version
+        id: version
+        run: echo "tag=v$(grep '^mod_version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if this version is already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.version.outputs.tag }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${{ steps.version.outputs.tag }} already exists, nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-java@v4
+        if: steps.check.outputs.exists == 'false'
         with:
           distribution: temurin
           java-version: "25"
 
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Check that the tag matches mod_version
-        run: |
-          version=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match mod_version=$version in gradle.properties"
-            exit 1
-          fi
+        if: steps.check.outputs.exists == 'false'
 
       - name: Build
+        if: steps.check.outputs.exists == 'false'
         run: ./gradlew build
 
       - name: Publish release
+        if: steps.check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
-          name: InvTweaks ${{ github.ref_name }} для Minecraft 26.3
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: InvTweaks ${{ steps.version.outputs.tag }} для Minecraft 26.3
           body_path: .github/release-notes.md
           files: build/libs/invtweaks-*.jar
           fail_on_unmatched_files: true
