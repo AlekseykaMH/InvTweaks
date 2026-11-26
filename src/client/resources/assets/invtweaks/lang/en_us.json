@@ -23,7 +23,7 @@
 	"invtweaks.craft.add_favorite.done": "Added to autocraft: %s",
 	"invtweaks.craft.unknown": "Recipe not unlocked or doesn't fit this grid",
 	"invtweaks.craft.chain": "Missing ingredients will be crafted first",
-	"invtweaks.craft.remove_hint": "Right-click to remove",
+	"invtweaks.craft.remove_hint": "Shift + right-click to remove",
 	"invtweaks.craft.busy": "Crafting…",
 	"invtweaks.craft.repeat_hint": "%s: repeat last",
 	"invtweaks.craft.done": "Crafted: %s × %s",

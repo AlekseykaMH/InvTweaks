@@ -310,9 +310,12 @@ public class AutoCraftPanel extends AbstractWidget {
 		Item item = favorites.get(index);
 
 		if (event.button() == 1) {
-			ModConfig.get().favorites.remove(AutoCraft.idOf(item));
-			ModConfig.save();
-			click(mc);
+			// Removal needs Shift so a stray right click can't drop a favorite.
+			if (event.hasShiftDown()) {
+				ModConfig.get().favorites.remove(AutoCraft.idOf(item));
+				ModConfig.save();
+				click(mc);
+			}
 			return true;
 		}
 
