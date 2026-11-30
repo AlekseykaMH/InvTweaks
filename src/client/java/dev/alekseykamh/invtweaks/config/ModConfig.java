@@ -10,6 +10,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,6 +69,10 @@ public class ModConfig {
 				}
 			} catch (Exception e) {
 				InvTweaksClient.LOGGER.warn("Failed to read {}, using defaults", FILE, e);
+				try {
+					Files.copy(FILE, FILE.resolveSibling("invtweaks.json.broken"), StandardCopyOption.REPLACE_EXISTING);
+				} catch (IOException ignored) {
+				}
 			}
 		}
 		instance.sanitize();
@@ -77,8 +82,14 @@ public class ModConfig {
 	public static void save() {
 		try {
 			Files.createDirectories(FILE.getParent());
-			try (Writer writer = Files.newBufferedWriter(FILE)) {
+			Path tmp = FILE.resolveSibling("invtweaks.json.tmp");
+			try (Writer writer = Files.newBufferedWriter(tmp)) {
 				GSON.toJson(instance, writer);
+			}
+			try {
+				Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (IOException e) {
+				Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING);
 			}
 		} catch (IOException e) {
 			InvTweaksClient.LOGGER.warn("Failed to save {}", FILE, e);
