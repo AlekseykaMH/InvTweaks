@@ -10,6 +10,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -22,7 +24,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Side panel next to the crafting window with favorite recipes and craft buttons.
@@ -35,7 +39,7 @@ public class AutoCraftPanel extends AbstractWidget {
 	private static final Identifier BUTTON_OFF = Identifier.withDefaultNamespace("widget/button_disabled");
 	private static final Identifier SLOT = Identifier.withDefaultNamespace("container/slot");
 
-	private static final int WIDTH = 116;
+	private static final int WIDTH = 150;
 	private static final int HEADER = 18;
 	private static final int ROW = 20;
 	private static final int FOOTER = 14;
@@ -53,13 +57,22 @@ public class AutoCraftPanel extends AbstractWidget {
 	private static final int BUTTON_TEXT = 0xFFFFFFFF;
 	private static final int BUTTON_TEXT_OFF = 0xFFA0A0A0;
 
-	/** Button columns inside a row: x offset and width. */
-	private static final int[][] BUTTONS = {{52, 14}, {67, 18}, {86, 26}};
-	private static final AutoCraft.Mode[] BUTTON_MODES = {AutoCraft.Mode.ONE, AutoCraft.Mode.STACK, AutoCraft.Mode.ALL};
+	/** Row columns: x offset and width. */
+	private static final int MINUS_X = 50, MINUS_W = 11;
+	private static final int FIELD_X = 62, FIELD_W = 26;
+	private static final int PLUS_X = 89, PLUS_W = 11;
+	private static final int TRASH_X = 102, TRASH_W = 13;
+	private static final int ALL_X = 117, ALL_W = 26;
+	private static final int MAX_AMOUNT = 9999;
 
 	private final AbstractContainerScreen<?> screen;
 	private int scroll;
 	private boolean shown;
+	/** Amount to craft per favorite item (not persisted). */
+	private final Map<String, Integer> amounts = new HashMap<>();
+	/** Item whose amount field is being edited, and the typed text. */
+	private String editing;
+	private String editText = "";
 
 	public AutoCraftPanel(AbstractContainerScreen<?> screen) {
 		super(0, 0, WIDTH, 0, Component.translatable("invtweaks.craft.title"));
@@ -242,22 +255,27 @@ public class AutoCraftPanel extends AbstractWidget {
 				} else if (chain) {
 					lines.add(Component.translatable("invtweaks.craft.chain").withStyle(ChatFormatting.GOLD));
 				}
-				lines.add(Component.translatable("invtweaks.craft.remove_hint").withStyle(ChatFormatting.DARK_GRAY));
+				lines.add(Component.translatable("invtweaks.craft.click_hint").withStyle(ChatFormatting.DARK_GRAY));
 				g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
 			}
 
 			boolean enabled = !busy && (max > 0 || chain);
-			for (int b = 0; b < BUTTONS.length; b++) {
-				int bx = x + BUTTONS[b][0];
-				int bw = BUTTONS[b][1];
-				boolean hover = enabled && inside(mouseX, mouseY, bx, ry + 2, bw, 16);
-				String label = switch (b) {
-					case 0 -> "1";
-					case 1 -> "64";
-					default -> Component.translatable("invtweaks.craft.all").getString();
-				};
-				button(g, font, bx, ry + 2, bw, 16, label, BUTTON_TEXT, enabled, hover);
+			String id = AutoCraft.idOf(item);
+			boolean edit = id.equals(editing);
+			int ty = ry + 2;
+			button(g, font, x + MINUS_X, ty, MINUS_W, 16, "-", BUTTON_TEXT, true, inside(mouseX, mouseY, x + MINUS_X, ty, MINUS_W, 16));
+			button(g, font, x + PLUS_X, ty, PLUS_W, 16, "+", BUTTON_TEXT, true, inside(mouseX, mouseY, x + PLUS_X, ty, PLUS_W, 16));
+			g.fill(x + FIELD_X, ty, x + FIELD_X + FIELD_W, ty + 16, edit ? 0xFFFFFFFF : 0xFFA0A0A0);
+			g.fill(x + FIELD_X + 1, ty + 1, x + FIELD_X + FIELD_W - 1, ty + 15, 0xFF000000);
+			String shownText = edit ? editText + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "") : String.valueOf(amount(id));
+			g.text(font, shownText, x + FIELD_X + FIELD_W - 3 - font.width(shownText), ty + 4, 0xFFFFFFFF, false);
+			boolean trashHover = inside(mouseX, mouseY, x + TRASH_X, ty, TRASH_W, 16);
+			button(g, font, x + TRASH_X, ty, TRASH_W, 16, "x", 0xFFFF6060, true, trashHover);
+			if (trashHover) {
+				g.setTooltipForNextFrame(font, Component.translatable("invtweaks.craft.remove"), mouseX, mouseY);
 			}
+			boolean allHover = enabled && inside(mouseX, mouseY, x + ALL_X, ty, ALL_W, 16);
+			button(g, font, x + ALL_X, ty, ALL_W, 16, Component.translatable("invtweaks.craft.all").getString(), BUTTON_TEXT, enabled, allHover);
 		}
 
 		Component footer = busy
@@ -309,19 +327,91 @@ public class AutoCraftPanel extends AbstractWidget {
 		}
 		Item item = favorites.get(index);
 
-		if (event.button() == 1) {
-			ModConfig.get().favorites.remove(AutoCraft.idOf(item));
-			ModConfig.save();
-			click(mc);
+		if (event.button() != 0) {
 			return true;
 		}
-
+		String id = AutoCraft.idOf(item);
 		int ry = y + HEADER + row * ROW;
-		for (int b = 0; b < BUTTONS.length; b++) {
-			if (inside(mx, my, x + BUTTONS[b][0], ry + 2, BUTTONS[b][1], 16) && !AutoCraft.isBusy()) {
-				AutoCraft.start(mc, item, BUTTON_MODES[b]);
+		int ty = ry + 2;
+		if (my < ty || my >= ty + 16 || mx < x + MINUS_X) {
+			commitEdit();
+			// Left click on the icon/count area crafts the entered amount.
+			if (inside(mx, my, x + 7, ry, 44, ROW) && !AutoCraft.isBusy()) {
+				AutoCraft.startAmount(mc, item, amount(id));
 				click(mc);
-				return true;
+			}
+			return true;
+		}
+		int step = event.hasShiftDown() ? 10 : 1;
+		if (inside(mx, my, x + FIELD_X, ty, FIELD_W, 16)) {
+			if (!id.equals(editing)) {
+				commitEdit();
+				editing = id;
+				editText = "";
+			}
+			return true;
+		}
+		commitEdit();
+		if (inside(mx, my, x + MINUS_X, ty, MINUS_W, 16)) {
+			amounts.put(id, Math.max(1, amount(id) - step));
+			click(mc);
+		} else if (inside(mx, my, x + PLUS_X, ty, PLUS_W, 16)) {
+			amounts.put(id, Math.min(MAX_AMOUNT, amount(id) + step));
+			click(mc);
+		} else if (inside(mx, my, x + TRASH_X, ty, TRASH_W, 16)) {
+			ModConfig.get().favorites.remove(id);
+			ModConfig.save();
+			click(mc);
+		} else if (inside(mx, my, x + ALL_X, ty, ALL_W, 16) && !AutoCraft.isBusy()) {
+			AutoCraft.start(mc, item, AutoCraft.Mode.ALL);
+			click(mc);
+		}
+		return true;
+	}
+
+	private int amount(String id) {
+		return amounts.getOrDefault(id, 1);
+	}
+
+	private void commitEdit() {
+		if (editing != null) {
+			if (!editText.isEmpty()) {
+				amounts.put(editing, Math.clamp(Integer.parseInt(editText), 1, MAX_AMOUNT));
+			}
+			editing = null;
+			editText = "";
+		}
+	}
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (editing == null) {
+			return false;
+		}
+		int c = event.codepoint();
+		if (c >= '0' && c <= '9' && editText.length() < 4) {
+			editText += (char) c;
+		}
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (editing == null) {
+			return false;
+		}
+		switch (event.key()) {
+			case 259 -> {
+				if (!editText.isEmpty()) {
+					editText = editText.substring(0, editText.length() - 1);
+				}
+			}
+			case 257, 335 -> commitEdit();
+			case 256 -> {
+				editing = null;
+				editText = "";
+			}
+			default -> {
 			}
 		}
 		return true;

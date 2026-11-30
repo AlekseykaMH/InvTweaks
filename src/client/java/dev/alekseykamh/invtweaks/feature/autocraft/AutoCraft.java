@@ -118,6 +118,19 @@ public final class AutoCraft {
 		start(mc, target, mode, ModConfig.get().autoCraftChain, false);
 	}
 
+	/** Crafts at least {@code amount} items (rounded up to whole crafts). */
+	public static void startAmount(Minecraft mc, Item target, int amount) {
+		AbstractCraftingMenu menu = craftingMenu(mc);
+		if (menu == null) {
+			return;
+		}
+		int out = outputCount(mc, menu, target);
+		int times = Math.max(1, (int) Math.ceil(Math.max(1, amount) / (double) out));
+		lastTarget = target;
+		lastMode = Mode.EXACT;
+		jobs.addLast(new Job(target, Mode.EXACT, times, ModConfig.get().autoCraftChain, false, 0));
+	}
+
 	private static void start(Minecraft mc, Item target, Mode mode, boolean chain, boolean silent) {
 		AbstractCraftingMenu menu = craftingMenu(mc);
 		if (menu == null) {
