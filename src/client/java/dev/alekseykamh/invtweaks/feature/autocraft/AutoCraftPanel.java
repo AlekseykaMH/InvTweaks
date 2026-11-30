@@ -327,7 +327,7 @@ public class AutoCraftPanel extends AbstractWidget {
 		}
 		Item item = favorites.get(index);
 
-		if (event.button() != 0) {
+		if (event.button() > 1) {
 			return true;
 		}
 		String id = AutoCraft.idOf(item);
