@@ -96,7 +96,11 @@ public class InvTweaksClient implements ClientModInitializer {
 			mc.gui.setScreen(new ConfigScreen(mc.gui.screen()));
 		}
 		while (randomBlocksKey.consumeClick()) {
-			RandomBlocks.toggle(mc);
+			if (mc.options.keyShift.isDown()) {
+				RandomBlocks.toggleSelectedSlot(mc);
+			} else {
+				RandomBlocks.toggle(mc);
+			}
 		}
 		while (repeatCraftKey.consumeClick()) {
 			// Only used inside crafting screens; drain presses made in the world.

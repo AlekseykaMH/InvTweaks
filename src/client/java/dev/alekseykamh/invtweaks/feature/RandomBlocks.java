@@ -1,5 +1,6 @@
 package dev.alekseykamh.invtweaks.feature;
 
+import dev.alekseykamh.invtweaks.InvTweaksClient;
 import dev.alekseykamh.invtweaks.config.ModConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -30,9 +31,32 @@ public final class RandomBlocks {
 		config.randomBlocks = !config.randomBlocks;
 		ModConfig.save();
 		if (mc.player != null) {
-			mc.player.sendOverlayMessage(Component.translatable(
-				config.randomBlocks ? "invtweaks.random.on" : "invtweaks.random.off"));
+			// The overlay message is drawn right above the hotbar.
+			mc.player.sendOverlayMessage(config.randomBlocks
+				? Component.translatable("invtweaks.random.on", hintKeys(mc))
+				: Component.translatable("invtweaks.random.off"));
 		}
+	}
+
+	/** Sneak + the toggle key switches the selected hotbar slot in or out of random placement. */
+	public static void toggleSelectedSlot(Minecraft mc) {
+		if (mc.player == null) {
+			return;
+		}
+		Integer slot = mc.player.getInventory().getSelectedSlot();
+		List<Integer> excluded = ModConfig.get().randomExcludedSlots;
+		boolean nowIncluded = excluded.remove(slot);
+		if (!nowIncluded) {
+			excluded.add(slot);
+		}
+		ModConfig.save();
+		mc.player.sendOverlayMessage(Component.translatable(
+			nowIncluded ? "invtweaks.random.slot_on" : "invtweaks.random.slot_off", slot + 1));
+	}
+
+	private static Component hintKeys(Minecraft mc) {
+		return Component.literal(mc.options.keyShift.getTranslatedKeyMessage().getString() + " + "
+			+ InvTweaksClient.randomBlocksKey.getTranslatedKeyMessage().getString());
 	}
 
 	public static void beforePlace(LocalPlayer player, InteractionHand hand) {
@@ -52,7 +76,7 @@ public final class RandomBlocks {
 	public static List<Integer> eligibleSlots(Inventory inventory) {
 		List<Integer> slots = new ArrayList<>();
 		for (int i = 0; i < Inventory.SELECTION_SIZE; i++) {
-			if (isEligible(inventory.getItem(i))) {
+			if (!ModConfig.get().randomExcludedSlots.contains(i) && isEligible(inventory.getItem(i))) {
 				slots.add(i);
 			}
 		}
