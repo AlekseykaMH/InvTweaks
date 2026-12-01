@@ -55,6 +55,8 @@ public class ModConfig {
 	// --- Random hotbar blocks ---
 	public boolean randomBlocks = false;
 	public boolean randomFullBlocksOnly = true;
+	/** Hotbar slots (0-8) the player switched out of random placement. */
+	public List<Integer> randomExcludedSlots = new ArrayList<>();
 
 	public static ModConfig get() {
 		return instance;
@@ -102,5 +104,6 @@ public class ModConfig {
 		clickDelayTicks = Math.clamp(clickDelayTicks, 0, 20);
 		if (favorites == null) favorites = new ArrayList<>();
 		if (compressItems == null) compressItems = new ArrayList<>();
+		if (randomExcludedSlots == null) randomExcludedSlots = new ArrayList<>();
 	}
 }

@@ -25,6 +25,7 @@ import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
 import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import org.jspecify.annotations.Nullable;
 
@@ -276,14 +277,33 @@ public final class AutoCraft {
 	}
 
 	private static void place(Minecraft mc, AbstractCraftingMenu menu, LocalPlayer player, Job job) {
+		StackedContents<Holder<Item>> strict = contents(player, menu, true);
 		StackedContents<Holder<Item>> contents = contents(player, menu);
 		Entry best = null;
 		int bestMax = 0;
 		for (Entry entry : entriesFor(mc, menu, job.target)) {
-			int max = maxCrafts(entry, contents);
+			int max = maxCrafts(entry, strict);
 			if (max > bestMax) {
 				best = entry;
 				bestMax = max;
+			}
+		}
+
+		if (best == null) {
+			// The server refuses damaged, enchanted or renamed stacks, so place those by hand.
+			Entry manual = null;
+			for (Entry entry : entriesFor(mc, menu, job.target)) {
+				if (maxCrafts(entry, contents) > 0 && placeByHand(mc, menu, player, entry)) {
+					manual = entry;
+					break;
+				}
+			}
+			if (manual != null) {
+				outPerCraft = Math.max(1, manual.result().getCount());
+				countBefore = countInInventory(player, job.target);
+				state = State.WAIT_RESULT;
+				timeout = 40;
+				return;
 			}
 		}
 
@@ -315,6 +335,90 @@ public final class AutoCraft {
 		}
 		state = State.WAIT_RESULT;
 		timeout = 40;
+	}
+
+	/**
+	 * Fills the grid for one craft with plain inventory clicks, matching ingredients by item only.
+	 * Returns false (leaving the grid empty) when some ingredient has no stack to take.
+	 */
+	private static boolean placeByHand(Minecraft mc, AbstractCraftingMenu menu, LocalPlayer player, Entry entry) {
+		RecipeDisplay display = entry.recipe().display();
+		List<SlotDisplay> layout = new ArrayList<>();
+		int gridW = menu.getGridWidth();
+		switch (display) {
+			case ShapedCraftingRecipeDisplay shaped -> {
+				for (int r = 0; r < shaped.height(); r++) {
+					for (int c = 0; c < gridW; c++) {
+						layout.add(c < shaped.width() ? shaped.ingredients().get(r * shaped.width() + c) : null);
+					}
+				}
+			}
+			case ShapelessCraftingRecipeDisplay shapeless -> layout.addAll(shapeless.ingredients());
+			default -> {
+				return false;
+			}
+		}
+		ContextMap context = SlotDisplayContext.fromLevel(mc.level);
+		List<Slot> grid = menu.getInputGridSlots();
+		if (layout.size() > grid.size() || !menu.getCarried().isEmpty()) {
+			return false;
+		}
+
+		// Check everything can be found before touching the grid.
+		Inventory inventory = player.getInventory();
+		int[] used = new int[menu.slots.size()];
+		int[] sources = new int[layout.size()];
+		for (int i = 0; i < layout.size(); i++) {
+			sources[i] = -1;
+			SlotDisplay need = layout.get(i);
+			if (need == null) {
+				continue;
+			}
+			List<ItemStack> options = need.resolveForStacks(context);
+			if (options.isEmpty()) {
+				continue;
+			}
+			for (Slot slot : menu.slots) {
+				if (slot.container != inventory || slot.getContainerSlot() >= Inventory.INVENTORY_SIZE) {
+					continue;
+				}
+				ItemStack have = slot.getItem();
+				if (have.getCount() - used[slot.index] <= 0) {
+					continue;
+				}
+				boolean match = false;
+				for (ItemStack option : options) {
+					if (ItemStack.isSameItem(option, have)) {
+						match = true;
+						break;
+					}
+				}
+				if (match) {
+					sources[i] = slot.index;
+					used[slot.index]++;
+					break;
+				}
+			}
+			if (sources[i] < 0) {
+				return false;
+			}
+		}
+
+		for (Slot slot : grid) {
+			if (slot.hasItem()) {
+				mc.gameMode.handleContainerInput(menu.containerId, slot.index, 0, ContainerInput.QUICK_MOVE, player);
+			}
+		}
+		for (int i = 0; i < layout.size(); i++) {
+			if (sources[i] < 0) {
+				continue;
+			}
+			int target = grid.get(i).index;
+			mc.gameMode.handleContainerInput(menu.containerId, sources[i], 0, ContainerInput.PICKUP, player);
+			mc.gameMode.handleContainerInput(menu.containerId, target, 1, ContainerInput.PICKUP, player);
+			mc.gameMode.handleContainerInput(menu.containerId, sources[i], 0, ContainerInput.PICKUP, player);
+		}
+		return true;
 	}
 
 	private static void finish(Minecraft mc, Job job) {
@@ -383,12 +487,21 @@ public final class AutoCraft {
 		};
 	}
 
+	/** Counts every stack, ignoring durability, enchantments and other item data. */
 	private static StackedContents<Holder<Item>> contents(LocalPlayer player, AbstractCraftingMenu menu) {
+		return contents(player, menu, false);
+	}
+
+	/**
+	 * With {@code strict} only stacks the vanilla recipe book accepts are counted (undamaged, unenchanted, unnamed):
+	 * that is what the server uses when it places a recipe for us.
+	 */
+	private static StackedContents<Holder<Item>> contents(LocalPlayer player, AbstractCraftingMenu menu, boolean strict) {
 		StackedContents<Holder<Item>> contents = new StackedContents<>();
 		Inventory inventory = player.getInventory();
 		for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
 			ItemStack stack = inventory.getItem(i);
-			if (Inventory.isUsableForCrafting(stack)) {
+			if (strict ? Inventory.isUsableForCrafting(stack) : !stack.isEmpty()) {
 				contents.account(stack.typeHolder(), stack.getCount());
 			}
 		}
@@ -414,7 +527,7 @@ public final class AutoCraft {
 		Inventory inventory = player.getInventory();
 		for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
 			ItemStack stack = inventory.getItem(i);
-			if (Inventory.isUsableForCrafting(stack) && ingredient.test(stack)) {
+			if (!stack.isEmpty() && ingredient.test(stack)) {
 				total += stack.getCount();
 			}
 		}

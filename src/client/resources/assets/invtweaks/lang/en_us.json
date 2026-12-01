@@ -4,7 +4,9 @@
 	"key.invtweaks.random_blocks": "Toggle random hotbar blocks",
 	"key.invtweaks.repeat_craft": "Repeat last autocraft",
 
-	"invtweaks.random.on": "Random blocks: ON (marked hotbar slots)",
+	"invtweaks.random.on": "Random blocks: ON, whole hotbar (%s — toggle current slot)",
+	"invtweaks.random.slot_on": "Random blocks: slot %s included",
+	"invtweaks.random.slot_off": "Random blocks: slot %s excluded",
 	"invtweaks.random.off": "Random blocks: OFF",
 
 	"invtweaks.warn.tool": "⚠ %s is about to break: %s uses left",

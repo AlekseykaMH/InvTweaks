@@ -5,10 +5,12 @@
 	"name": "InvTweaks",
 	"description": "Client-side inventory helpers: hand refill, tool and armor break warnings, autocraft, random hotbar blocks.",
 	"authors": ["AlekseykaMH"],
+	"icon": "assets/invtweaks/icon.png",
 	
 	"environment": "client",
 	"entrypoints": {
-		"client": ["dev.alekseykamh.invtweaks.InvTweaksClient"]
+		"client": ["dev.alekseykamh.invtweaks.InvTweaksClient"],
+		"modmenu": ["dev.alekseykamh.invtweaks.compat.ModMenuIntegration"]
 	},
 	"mixins": [
 		{ "config": "invtweaks.client.mixins.json", "environment": "client" }

@@ -4,7 +4,9 @@
 	"key.invtweaks.random_blocks": "Случайные блоки с хотбара",
 	"key.invtweaks.repeat_craft": "Повторить последний автокрафт",
 
-	"invtweaks.random.on": "Случайные блоки: ВКЛ (отмеченные слоты хотбара)",
+	"invtweaks.random.on": "Случайные блоки: ВКЛ, весь хотбар (%s — вкл/выкл текущий слот)",
+	"invtweaks.random.slot_on": "Случайные блоки: слот %s включён",
+	"invtweaks.random.slot_off": "Случайные блоки: слот %s исключён",
 	"invtweaks.random.off": "Случайные блоки: ВЫКЛ",
 
 	"invtweaks.warn.tool": "⚠ %s скоро сломается: осталось %s",
